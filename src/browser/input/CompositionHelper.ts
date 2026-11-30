@@ -41,6 +41,8 @@ export class CompositionHelper {
    */
   private _dataAlreadySent: string;
 
+  private _compositionEndData: string | undefined;
+
   constructor(
     private readonly _textarea: HTMLTextAreaElement,
     private readonly _compositionView: HTMLElement,
@@ -53,6 +55,7 @@ export class CompositionHelper {
     this._isSendingComposition = false;
     this._compositionPosition = { start: 0, end: 0 };
     this._dataAlreadySent = '';
+    this._compositionEndData = undefined;
   }
 
   /**
@@ -63,6 +66,7 @@ export class CompositionHelper {
     this._compositionPosition.start = this._textarea.value.length;
     this._compositionView.textContent = '';
     this._dataAlreadySent = '';
+    this._compositionEndData = undefined;
     this._compositionView.classList.add('active');
   }
 
@@ -82,7 +86,8 @@ export class CompositionHelper {
    * Handles the compositionend event, hiding the composition view and sending the composition to
    * the handler.
    */
-  public compositionend(): void {
+  public compositionend(ev?: CompositionEvent): void {
+    this._compositionEndData = ev?.data;
     this._finalizeComposition(true);
   }
 
@@ -141,15 +146,9 @@ export class CompositionHelper {
         start: this._compositionPosition.start,
         end: this._compositionPosition.end
       };
+      const currentCompositionEndData = this._compositionEndData;
 
-      // Since composition* events happen before the changes take place in the textarea on most
-      // browsers, use a setTimeout with 0ms time to allow the native compositionend event to
-      // complete. This ensures the correct character is retrieved.
-      // This solution was used because:
-      // - The compositionend event's data property is unreliable, at least on Chromium
-      // - The last compositionupdate event's data property does not always accurately describe
-      //   the character, a counter example being Korean where an ending consonsant can move to
-      //   the following character if the following input is a vowel.
+      // Prefer compositionend.data because Windows TSF can replace the whole textarea.
       this._isSendingComposition = true;
       setTimeout(() => {
         // Ensure that the input has not already been sent
@@ -159,7 +158,9 @@ export class CompositionHelper {
           // Add length of data already sent due to keydown event,
           // otherwise input characters can be duplicated. (Issue #3191)
           currentCompositionPosition.start += this._dataAlreadySent.length;
-          if (this._isComposing) {
+          if (currentCompositionEndData !== undefined) {
+            input = currentCompositionEndData;
+          } else if (this._isComposing) {
             // Use the start position of the new composition to get the string
             // if a new composition has started.
             input = this._textarea.value.substring(currentCompositionPosition.start, this._compositionPosition.start);

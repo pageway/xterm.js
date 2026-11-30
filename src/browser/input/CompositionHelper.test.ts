@@ -233,5 +233,38 @@ describe('CompositionHelper', () => {
         }, 0);
       }, 0);
     });
+
+    it('Should use committed text when the IME replaces the whole textarea value', (done) => {
+      textarea.value = '-------- ';
+      compositionHelper.compositionstart();
+      compositionHelper.compositionupdate({ data: 'z' });
+      textarea.value += 'z';
+      setTimeout(() => {
+        compositionHelper.compositionupdate({ data: 'zhong' });
+        textarea.value = 'zhong';
+        setTimeout(() => {
+          compositionHelper.compositionend({ data: '中文测试' } as CompositionEvent);
+          textarea.value = '中文测试';
+          setTimeout(() => {
+            assert.equal(handledText, '中文测试');
+            done();
+          }, 0);
+        }, 0);
+      }, 0);
+    });
+
+    it('Should not emit text for a cancelled composition', (done) => {
+      compositionHelper.compositionstart();
+      compositionHelper.compositionupdate({ data: 'z' });
+      textarea.value = 'z';
+      setTimeout(() => {
+        compositionHelper.compositionend({ data: '' } as CompositionEvent);
+        textarea.value = '';
+        setTimeout(() => {
+          assert.equal(handledText, '');
+          done();
+        }, 0);
+      }, 0);
+    });
   });
 });
